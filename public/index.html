@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Papan Kenyataan SidangRANAU</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- Top Wood-Framed Header -->
+  <header class="board-header">
+    <div class="header-left">
+      <span class="board-badge" aria-hidden="true">📌</span>
+      <h1 id="boardTitle">Papan Kenyataan SidangRANAU</h1>
+    </div>
+    <div class="header-actions">
+      <div class="view-toggle" role="group" aria-label="Tukar Paparan">
+        <button id="btnViewBoard" class="toggle-btn" type="button" title="Susunan bebas di papan gabus">Susunan Bebas</button>
+        <button id="btnViewList" class="toggle-btn" type="button" title="Paparan senarai mudah dibaca di telefon">Paparan Senarai</button>
+      </div>
+
+      <button id="btnPost" class="btn btn-primary hidden" type="button">＋ Tampal JPEG / PNG / PDF</button>
+      <button id="btnAdminToggle" class="btn btn-wood" type="button">🔒 Tampal / Padam (PIN 4 Digit)</button>
+    </div>
+  </header>
+
+  <!-- Admin Status Banner (visible only when unlocked) -->
+  <div id="adminBanner" class="admin-banner hidden">
+    <span>🔓 <strong>Mod Admin Aktif</strong>: Seret gambar ke mana-mana bahagian papan (atau lepas terus fail JPEG/PNG/PDF di sini)</span>
+    <button id="btnLock" class="btn btn-small" type="button">Kunci Semula</button>
+  </div>
+
+  <!-- Main Corkboard Frame -->
+  <main class="wood-frame">
+    <div id="corkboard" class="corkboard" aria-label="Papan Kenyataan Gabus">
+      <div id="emptyState" class="empty-state hidden">
+        <p>Belum ada notis ditampal.</p>
+        <p class="empty-sub">Klik "Tampal / Padam (PIN 4 Digit)" di bahagian atas untuk menampal gambar JPEG.</p>
+      </div>
+      <!-- Pins are rendered here -->
+    </div>
+  </main>
+
+  <!-- Access Denied Overlay (when requireShareKey is true & key is missing) -->
+  <div id="accessDenied" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2>🔒 Halaman Eksklusif Ahli</h2>
+      <p>Papan kenyataan ini hanya boleh dilihat oleh ahli yang mempunyai pautan khas.<br>Sila akses melalui pautan yang betul.</p>
+    </div>
+  </div>
+
+  <!-- 4-Digit PIN Modal -->
+  <div id="pinModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="pinModalTitle">Kata Laluan Admin (4 Digit)</h2>
+        <button class="modal-close" type="button" data-close="pinModal" aria-label="Tutup">✕</button>
+      </div>
+      <p class="modal-desc">Sila masukkan kata laluan 4 digit untuk menampal, mengalih atau memadam notis.</p>
+      <form id="pinForm">
+        <input
+          id="pinInput"
+          type="password"
+          inputmode="numeric"
+          pattern="[0-9]{4}"
+          maxlength="4"
+          autocomplete="off"
+          placeholder="••••"
+          class="pin-input"
+          required
+        />
+        <p id="pinError" class="error-text hidden"></p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="pinModal">Batal</button>
+          <button type="submit" class="btn btn-primary">Sahkan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Upload JPEG Modal -->
+  <div id="uploadModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="uploadModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="uploadModalTitle">📌 Tampal Gambar (JPEG/PNG) atau PDF</h2>
+        <button class="modal-close" type="button" data-close="uploadModal" aria-label="Tutup">✕</button>
+      </div>
+      <form id="uploadForm">
+        <div class="form-group">
+          <label for="fileInput">Pilih fail JPEG, PNG atau PDF (.jpg, .jpeg, .png, .pdf)</label>
+          <input id="fileInput" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" required />
+          <p class="help-text">※Fail PDF dan PNG akan ditukar secara automatik kepada gambar JPEG ringan supaya terus boleh dibaca di papan tanpa perlu dibuka satu persatu.</p>
+          <p id="pdfStatus" class="help-text hidden" style="color: #9a3412; font-weight: 700;"></p>
+        </div>
+
+        <div id="previewBox" class="preview-box hidden">
+          <img id="previewImg" alt="Pratonton" />
+        </div>
+
+        <div class="form-group">
+          <label for="titleInput">Tajuk / Nota Ringkas (Pilihan)</label>
+          <input id="titleInput" type="text" maxlength="60" placeholder="Contoh: Makluman Mesyuarat Disember" />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Warna Pin</label>
+            <div class="pin-colors" id="pinColorGroup">
+              <label class="color-dot red"><input type="radio" name="pinColor" value="red" checked /><span></span></label>
+              <label class="color-dot blue"><input type="radio" name="pinColor" value="blue" /><span></span></label>
+              <label class="color-dot yellow"><input type="radio" name="pinColor" value="yellow" /><span></span></label>
+              <label class="color-dot green"><input type="radio" name="pinColor" value="green" /><span></span></label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="sizeSelect">Saiz Paparan</label>
+            <select id="sizeSelect">
+              <option value="240">Kecil</option>
+              <option value="300" selected>Standard (Mudah Dibaca)</option>
+              <option value="380">Besar</option>
+              <option value="460">Sangat Besar</option>
+            </select>
+          </div>
+        </div>
+
+        <p id="uploadError" class="error-text hidden"></p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="uploadModal">Batal</button>
+          <button id="btnUploadSubmit" type="submit" class="btn btn-primary">Tampal di Papan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Lightbox (Optional zoom on click) -->
+  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true">
+    <button id="lightboxClose" class="lightbox-close" type="button" aria-label="Tutup">✕ Tutup</button>
+    <img id="lightboxImg" alt="Paparan Penuh" />
+    <p id="lightboxCaption" class="lightbox-caption"></p>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

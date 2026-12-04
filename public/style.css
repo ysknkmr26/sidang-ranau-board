@@ -282,7 +282,7 @@ html, body {
     0 6px 12px rgba(34, 18, 5, 0.3);
 }
 
-/* 3D Pushpin (画鋲) */
+/* 3D Pushpin */
 .pushpin {
   position: absolute;
   top: 5px;
@@ -358,6 +358,7 @@ html, body {
 /* Admin Card Controls */
 .pin-admin-bar {
   display: none;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px;

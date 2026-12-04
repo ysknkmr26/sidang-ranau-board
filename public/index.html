@@ -27,7 +27,10 @@
   <!-- Admin Status Banner (visible only when unlocked) -->
   <div id="adminBanner" class="admin-banner hidden">
     <span>🔓 <strong>Mod Admin Aktif</strong>: Seret gambar ke mana-mana bahagian papan (atau lepas terus fail JPEG/PNG/PDF di sini)</span>
-    <button id="btnLock" class="btn btn-small" type="button">Kunci Semula</button>
+    <div style="display: flex; gap: 6px; flex-wrap: nowrap;">
+      <button id="btnAutoArrange" class="btn btn-small" type="button" title="Susun semua notis supaya tidak bertindih">✨ Susun Kemas</button>
+      <button id="btnLock" class="btn btn-small" type="button">Kunci Semula</button>
+    </div>
   </div>
 
   <!-- Main Corkboard Frame -->
@@ -88,7 +91,7 @@
       <form id="uploadForm">
         <div class="form-group">
           <label for="fileInput">Pilih fail JPEG, PNG atau PDF (.jpg, .jpeg, .png, .pdf)</label>
-          <input id="fileInput" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" required />
+          <input id="fileInput" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" />
           <p class="help-text">※Fail PDF dan PNG akan ditukar secara automatik kepada gambar JPEG ringan supaya terus boleh dibaca di papan tanpa perlu dibuka satu persatu.</p>
           <p id="pdfStatus" class="help-text hidden" style="color: #9a3412; font-weight: 700;"></p>
         </div>
@@ -121,6 +124,14 @@
               <option value="380">Besar</option>
               <option value="460">Sangat Besar</option>
             </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="rotationInput">Sudut / Kecondongan (<span id="rotationValue">0°</span>)</label>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <input id="rotationInput" type="range" min="-6" max="6" step="0.5" value="0" style="flex: 1;" />
+            <button id="btnRotationReset" type="button" class="btn-icon">Lurus (0°)</button>
           </div>
         </div>
 

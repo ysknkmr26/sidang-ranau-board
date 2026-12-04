@@ -41,6 +41,7 @@
   const btnViewList = document.getElementById("btnViewList");
   const btnPost = document.getElementById("btnPost");
   const btnAdminToggle = document.getElementById("btnAdminToggle");
+  const btnAutoArrange = document.getElementById("btnAutoArrange");
   const btnLock = document.getElementById("btnLock");
   const adminBanner = document.getElementById("adminBanner");
   const accessDenied = document.getElementById("accessDenied");
@@ -58,6 +59,9 @@
   const previewImg = document.getElementById("previewImg");
   const titleInput = document.getElementById("titleInput");
   const sizeSelect = document.getElementById("sizeSelect");
+  const rotationInput = document.getElementById("rotationInput");
+  const rotationValue = document.getElementById("rotationValue");
+  const btnRotationReset = document.getElementById("btnRotationReset");
   const uploadError = document.getElementById("uploadError");
   const btnUploadSubmit = document.getElementById("btnUploadSubmit");
 
@@ -237,7 +241,7 @@
     }
     emptyState.classList.add("hidden");
 
-    pins.forEach((pin) => {
+    pins.forEach((pin, idx) => {
       const card = document.createElement("article");
       card.className = "pin-card";
       card.dataset.id = pin.id;
@@ -307,6 +311,68 @@
       sizeBtns.appendChild(btnSmaller);
       sizeBtns.appendChild(btnLarger);
 
+      const rotBtns = document.createElement("div");
+      rotBtns.className = "pin-size-btns";
+      const btnRotLeft = document.createElement("button");
+      btnRotLeft.type = "button";
+      btnRotLeft.className = "btn-icon";
+      btnRotLeft.textContent = "↺";
+      btnRotLeft.title = "Condong kiri (-1°)";
+      btnRotLeft.addEventListener("click", (e) => {
+        e.stopPropagation();
+        rotatePin(pin, (pin.rotation || 0) - 1);
+      });
+
+      const btnRotZero = document.createElement("button");
+      btnRotZero.type = "button";
+      btnRotZero.className = "btn-icon";
+      btnRotZero.textContent = "0°";
+      btnRotZero.title = "Luruskan (0°)";
+      btnRotZero.addEventListener("click", (e) => {
+        e.stopPropagation();
+        rotatePin(pin, 0);
+      });
+
+      const btnRotRight = document.createElement("button");
+      btnRotRight.type = "button";
+      btnRotRight.className = "btn-icon";
+      btnRotRight.textContent = "↻";
+      btnRotRight.title = "Condong kanan (+1°)";
+      btnRotRight.addEventListener("click", (e) => {
+        e.stopPropagation();
+        rotatePin(pin, (pin.rotation || 0) + 1);
+      });
+
+      rotBtns.appendChild(btnRotLeft);
+      rotBtns.appendChild(btnRotZero);
+      rotBtns.appendChild(btnRotRight);
+
+      const orderBtns = document.createElement("div");
+      orderBtns.className = "pin-size-btns";
+      const btnPrev = document.createElement("button");
+      btnPrev.type = "button";
+      btnPrev.className = "btn-icon";
+      btnPrev.textContent = "◀";
+      btnPrev.title = "Gerak ke hadapan";
+      btnPrev.disabled = idx === 0;
+      btnPrev.addEventListener("click", (e) => {
+        e.stopPropagation();
+        movePinOrder(idx, -1);
+      });
+
+      const btnNext = document.createElement("button");
+      btnNext.type = "button";
+      btnNext.className = "btn-icon";
+      btnNext.textContent = "▶";
+      btnNext.title = "Gerak ke belakang";
+      btnNext.disabled = idx === pins.length - 1;
+      btnNext.addEventListener("click", (e) => {
+        e.stopPropagation();
+        movePinOrder(idx, 1);
+      });
+      orderBtns.appendChild(btnPrev);
+      orderBtns.appendChild(btnNext);
+
       const btnDelete = document.createElement("button");
       btnDelete.type = "button";
       btnDelete.className = "btn-delete";
@@ -317,6 +383,8 @@
       });
 
       adminBar.appendChild(sizeBtns);
+      adminBar.appendChild(rotBtns);
+      adminBar.appendChild(orderBtns);
       adminBar.appendChild(btnDelete);
       card.appendChild(adminBar);
 
@@ -413,6 +481,119 @@
     await patchPin(pin.id, { width: nextWidth });
   }
 
+  async function rotatePin(pin, nextAngle) {
+    const clamped = Math.max(-15, Math.min(15, Number(nextAngle.toFixed(1))));
+    pin.rotation = clamped;
+    renderPins();
+    await patchPin(pin.id, { rotation: clamped });
+  }
+
+  async function movePinOrder(index, delta) {
+    const targetIdx = index + delta;
+    if (targetIdx < 0 || targetIdx >= pins.length) return;
+    const temp = pins[index];
+    pins[index] = pins[targetIdx];
+    pins[targetIdx] = temp;
+    renderPins();
+    try {
+      const res = await fetch("/api/pins/reorder", {
+        method: "POST",
+        headers: apiHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ ids: pins.map((p) => p.id) }),
+      });
+      if (!res.ok) throw new Error();
+      showToast("Susunan dikemaskini");
+    } catch {
+      showToast("Gagal menyimpan susunan");
+    }
+  }
+
+  function getBoardMetrics() {
+    const boardW = Math.max(corkboard.clientWidth || 1000, 720);
+    const boardH = Math.max(corkboard.scrollHeight || 860, 860);
+    return { boardW, boardH };
+  }
+
+  function findNonOverlappingPosition(widthPx, estHeightPx = 380) {
+    const { boardW, boardH } = getBoardMetrics();
+    const gap = 24;
+    const pad = 24;
+    const existingRects = [];
+
+    corkboard.querySelectorAll(".pin-card").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const b = corkboard.getBoundingClientRect();
+      existingRects.push({
+        left: r.left - b.left + corkboard.scrollLeft,
+        top: r.top - b.top + corkboard.scrollTop,
+        right: r.right - b.left + corkboard.scrollLeft,
+        bottom: r.bottom - b.top + corkboard.scrollTop,
+      });
+    });
+
+    const stepX = Math.max(80, Math.round(widthPx + gap));
+    const stepY = 120;
+    const maxY = Math.max(boardH, existingRects.reduce((m, r) => Math.max(m, r.bottom), 0) + estHeightPx + 80);
+
+    for (let y = pad; y <= maxY; y += stepY) {
+      for (let x = pad; x <= Math.max(pad, boardW - widthPx - pad); x += stepX) {
+        const cand = { left: x, top: y, right: x + widthPx, bottom: y + estHeightPx };
+        const overlaps = existingRects.some(
+          (r) =>
+            cand.left < r.right + gap &&
+            cand.right + gap > r.left &&
+            cand.top < r.bottom + gap &&
+            cand.bottom + gap > r.top
+        );
+        if (!overlaps) {
+          return {
+            x: Number(((x / boardW) * 100).toFixed(1)),
+            y: Number(((y / boardH) * 100).toFixed(1)),
+          };
+        }
+      }
+    }
+    return { x: 4, y: 4 };
+  }
+
+  async function autoArrangePins() {
+    if (!pins || pins.length === 0) return;
+    if (viewMode !== "board") setViewMode("board");
+
+    const { boardW, boardH } = getBoardMetrics();
+    const gap = 24;
+    const pad = 24;
+    const cardEls = Array.from(corkboard.querySelectorAll(".pin-card"));
+    const heights = new Map(cardEls.map((el) => [el.dataset.id, el.offsetHeight || 380]));
+
+    let curX = pad;
+    let curY = pad;
+    let rowMaxH = 0;
+
+    const updates = [];
+    for (const pin of pins) {
+      const w = pin.width || 300;
+      const h = heights.get(pin.id) || 380;
+
+      if (curX > pad && curX + w + pad > boardW) {
+        curX = pad;
+        curY += rowMaxH + gap;
+        rowMaxH = 0;
+      }
+
+      pin.x = Number(((curX / boardW) * 100).toFixed(1));
+      pin.y = Number(((curY / boardH) * 100).toFixed(1));
+      updates.push(patchPin(pin.id, { x: pin.x, y: pin.y }));
+
+      curX += w + gap;
+      rowMaxH = Math.max(rowMaxH, h);
+    }
+
+    renderPins();
+    await Promise.all(updates);
+    showToast("Semua notis disusun kemas tanpa bertindih!");
+  }
+
   async function deletePin(pin) {
     const label = pin.title ? `"${pin.title}"` : "notis ini";
     if (!window.confirm(`Padam ${label} daripada papan kenyataan?`)) return;
@@ -474,6 +655,10 @@
     }
   });
 
+  btnAutoArrange.addEventListener("click", () => {
+    autoArrangePins();
+  });
+
   btnLock.addEventListener("click", () => {
     adminToken = "";
     setAdminMode(false);
@@ -489,10 +674,17 @@
     pdfStatus.classList.add("hidden");
     pdfStatus.textContent = "";
     uploadForm.reset();
+    rotationInput.value = "0";
+    rotationValue.textContent = "0°";
     previewBox.classList.add("hidden");
     btnUploadSubmit.disabled = false;
 
     if (prefillFile) {
+      try {
+        const dt = new DataTransfer();
+        dt.items.add(prefillFile);
+        fileInput.files = dt.files;
+      } catch {}
       handleSelectedFile(prefillFile);
     }
     openModal(uploadModal);
@@ -543,6 +735,15 @@
 
   btnPost.addEventListener("click", () => openUploadModal());
 
+  rotationInput.addEventListener("input", () => {
+    rotationValue.textContent = `${rotationInput.value}°`;
+  });
+
+  btnRotationReset.addEventListener("click", () => {
+    rotationInput.value = "0";
+    rotationValue.textContent = "0°";
+  });
+
   fileInput.addEventListener("change", () => {
     pendingDroppedFile = null;
     if (fileInput.files && fileInput.files[0]) {
@@ -569,16 +770,16 @@
       const total = pendingJpegPages.length;
 
       for (let i = 0; i < total; i++) {
-        const rotation = Number(((Math.random() - 0.5) * 3.0).toFixed(1));
-        const baseX = pendingDropCoords
-          ? pendingDropCoords.x
-          : Math.min(70, 5 + ((pins.length) * 14) % 62);
-        const baseY = pendingDropCoords
-          ? pendingDropCoords.y
-          : Math.min(70, 6 + Math.floor(((pins.length) * 14) / 62) * 28);
-
-        const x = Math.min(76, baseX + (pendingDropCoords ? i * 6 : 0));
-        const y = Math.min(80, baseY + (pendingDropCoords ? i * 4 : 0));
+        const rotation = parseFloat(rotationInput.value) || 0;
+        let x, y;
+        if (pendingDropCoords) {
+          x = Math.min(76, pendingDropCoords.x + i * 6);
+          y = Math.min(80, pendingDropCoords.y + i * 4);
+        } else {
+          const spot = findNonOverlappingPosition(width, 380);
+          x = Math.min(76, spot.x + i * 6);
+          y = Math.min(85, spot.y + i * 4);
+        }
         const pageTitle = total > 1
           ? (baseTitle ? `${baseTitle} (${i + 1}/${total})` : `Halaman ${i + 1}/${total}`)
           : baseTitle;
@@ -618,12 +819,11 @@
     }
   });
 
-  // Drop JPEG file directly onto the corkboard (when admin unlocked)
+  // Drop JPEG/PNG/PDF file directly onto the corkboard (when admin unlocked)
   corkboard.addEventListener("dragover", (e) => {
-    if (!adminToken) return;
     if (e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files")) {
       e.preventDefault();
-      corkboard.classList.add("drag-over-board");
+      if (adminToken) corkboard.classList.add("drag-over-board");
     }
   });
 
@@ -633,11 +833,14 @@
 
   corkboard.addEventListener("drop", (e) => {
     corkboard.classList.remove("drag-over-board");
-    if (!adminToken) return;
     const files = e.dataTransfer && e.dataTransfer.files;
     if (!files || files.length === 0) return;
 
     e.preventDefault();
+    if (!adminToken) {
+      showToast("Sila masukkan PIN 4 digit dahulu untuk menampal fail");
+      return;
+    }
     const file = files[0];
     if (!isImageFile(file) && !isPdfFile(file)) {
       showToast("Hanya fail JPEG (.jpg / .jpeg), PNG (.png) atau PDF (.pdf) dibenarkan");
